@@ -1,0 +1,26 @@
+# Never commit media, secrets or generated output
+*.wav
+*.mp3
+*.flac
+*.m4a
+*.aac
+*.ogg
+*.aif
+*.aiff
+*.mp4
+*.mov
+*.mkv
+*.png
+*.jpg
+*.jpeg
+*.env
+.env*
+*.key
+*.pem
+out/
+output/
+work/
+__pycache__/
+*.pyc
+.venv/
+.DS_Store
