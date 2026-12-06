@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>__TITLE__</title>
+<style>
+:root{--A:#0072B2;--B:#E69F00;--bg:#111;--fg:#f2f2f2}
+body{margin:0;font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:var(--fg);padding:16px;max-width:560px;margin:auto}
+h1{font-size:20px}
+.row{display:flex;gap:12px;margin:14px 0}
+button{flex:1;font-size:20px;padding:22px 8px;border-radius:14px;border:3px solid #777;background:#222;color:var(--fg)}
+button.on{color:#000}
+#bA.on{background:var(--A);border-color:var(--A);color:#fff}
+#bB.on{background:var(--B);border-color:var(--B)}
+#bA::before{content:"\25CF  "}#bB::before{content:"\25B2  "}
+input[type=range]{width:100%}
+.small{font-size:14px;opacity:.8}
+label{display:flex;gap:10px;align-items:center;font-size:17px;margin:12px 0}
+</style></head><body>
+<h1>__TITLE__</h1>
+<div class="row"><button id="bA">A</button><button id="bB">B</button></div>
+<div class="row"><button id="play">Play</button></div>
+<input id="seek" type="range" min="0" max="1000" value="0"><div class="small" id="time">0:00</div>
+<label><input id="match" type="checkbox" checked> Loudness matched</label>
+<div class="small" id="info"></div>
+<script>
+const T=__TRACKS__;
+const AC=window.AudioContext||window.webkitAudioContext;let ctx,bufs=[],src=null,gain=null,cur=0,offset=0,startedAt=0,playing=false;
+const $=id=>document.getElementById(id);
+function b64ToBuf(b){const s=atob(b),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u.buffer}
+async function init(){ctx=new AC();
+ for(const t of T){bufs.push(await new Promise((ok,no)=>ctx.decodeAudioData(b64ToBuf(t.b64),ok,no)))}
+ $('bA').textContent='A: '+T[0].label;$('bB').textContent='B: '+T[1].label;
+ $('info').textContent=T.map(t=>t.key+': '+t.lufs+' LUFS, gain '+t.gain_db+' dB').join('  |  ');sel(0)}
+function pos(){return playing?offset+(ctx.currentTime-startedAt):offset}
+function gdb(){return $('match').checked?T[cur].gain_db:0}
+function stop(){if(src){src.onended=null;try{src.stop()}catch(e){}src.disconnect();src=null}}
+function start(){stop();const b=bufs[cur];if(offset>=b.duration)offset=0;
+ src=ctx.createBufferSource();src.buffer=b;gain=ctx.createGain();gain.gain.value=Math.pow(10,gdb()/20);
+ src.connect(gain).connect(ctx.destination);startedAt=ctx.currentTime;src.start(0,offset);playing=true;
+ src.onended=()=>{if(playing){playing=false;offset=0;$('play').textContent='Play'}};$('play').textContent='Pause'}
+function sel(k){const p=pos();cur=k;offset=Math.min(p,bufs[k].duration-.01);$('bA').classList.toggle('on',k==0);$('bB').classList.toggle('on',k==1);
+ if(playing)start()}
+$('bA').onclick=()=>sel(0);$('bB').onclick=()=>sel(1);
+$('play').onclick=async()=>{await ctx.resume();if(playing){offset=pos();playing=false;stop();$('play').textContent='Play'}else start()};
+$('match').onchange=()=>{if(gain)gain.gain.value=Math.pow(10,gdb()/20)};
+$('seek').oninput=e=>{offset=e.target.value/1000*bufs[cur].duration;if(playing)start()};
+setInterval(()=>{if(!bufs.length)return;const p=pos(),d=bufs[cur].duration;$('seek').value=Math.min(1000,p/d*1000);
+ const f=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');$('time').textContent=f(p)+' / '+f(d)},250);
+init();
+</script></body></html>
